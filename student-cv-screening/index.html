@@ -152,6 +152,11 @@ body {
   transition: .2s ease; z-index: 300;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.cand-row { cursor: pointer; }
+.cand-row:hover, .cand-row.active { background: var(--surface2); }
+.report-h { font-size: 13px; font-weight: 700; margin: 14px 0 6px; }
+.report-list { margin: 0 0 0 18px; }
+.report-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 @media (max-width: 900px) {
   .split, .g2, .f-row { grid-template-columns: 1fr; }
   .sidebar { display: none; }
@@ -184,7 +189,7 @@ body {
       <div class="topbar-title" id="topbar-title">Screen CVs</div>
     </div>
     <div class="topbar-actions" id="topbar-actions">
-      <button class="btn btn-sm" onclick="notBuilt()">Run AI Screening</button>
+      <button class="btn btn-sm" id="run-screen-top" type="button" onclick="runAiScreening()">Run AI Screening</button>
     </div>
   </div>
   <div class="page-content">
@@ -193,6 +198,11 @@ body {
       <div class="split">
         <div class="card">
           <div class="panel-title">Job Description</div>
+          <div class="f-group">
+            <label class="f-label">JD Link</label>
+            <input class="f-input" id="jd-link" placeholder="https://job-boards.greenhouse.io/okx/jobs/8002890003"/>
+            <button class="btn btn-secondary btn-sm" id="jd-extract" type="button" onclick="extractJdFromLink()" style="margin-top:8px;">Extract title and description</button>
+          </div>
           <div class="f-group">
             <label class="f-label">Role Title</label>
             <input class="f-input" id="jd-title" placeholder="e.g. Senior PM – Web3 Growth"/>
@@ -205,10 +215,10 @@ body {
         <div class="card">
           <div class="panel-title">Add Candidates to Screen</div>
           <div id="drop-zone" onclick="document.getElementById('cv-input').click()" style="border:2px dashed var(--border2);border-radius:8px;padding:20px 16px;text-align:center;cursor:pointer;background:var(--surface2);margin-bottom:12px;">
-            <input type="file" id="cv-input" accept=".pdf,.doc,.docx,.txt" multiple style="display:none;" onchange="notBuilt()"/>
+            <input type="file" id="cv-input" accept=".pdf,.docx,.txt,.md,text/plain,text/markdown" multiple style="display:none;" onchange="onCvFilesChosen(this)"/>
             <div style="font-size:22px;margin-bottom:6px;">📄</div>
             <div style="font-weight:600;">Drop files or click to browse</div>
-            <div style="font-size:12px;color:var(--text3);margin-top:4px;">PDF · DOCX · TXT — multiple files supported</div>
+            <div style="font-size:12px;color:var(--text3);margin-top:4px;">PDF · DOCX · TXT · MD — multiple files supported</div>
           </div>
           <div style="border-top:1px solid var(--border);padding-top:11px;">
             <div style="font-size:12px;color:var(--text3);margin-bottom:8px;font-weight:600;">Or paste CV text manually</div>
@@ -217,7 +227,7 @@ body {
             <button class="btn btn-secondary btn-sm" onclick="notBuilt()" style="width:100%;justify-content:center;margin-top:6px;">+ Add from pasted text</button>
           </div>
           <div id="paste-list" style="margin-top:10px;"></div>
-          <button class="btn" onclick="notBuilt()" style="width:100%;margin-top:12px;justify-content:center;">▶ Run AI Screening</button>
+          <button class="btn" id="run-screen" type="button" onclick="runAiScreening()" style="width:100%;margin-top:12px;justify-content:center;">▶ Run AI Screening</button>
         </div>
       </div>
     </div>
@@ -252,6 +262,7 @@ body {
           </tbody>
         </table>
       </div>
+      <div class="card" id="cand-detail" style="display:none;margin-top:16px;"></div>
     </div>
 
     <div class="view" id="view-compare">
@@ -339,13 +350,14 @@ body {
             <option value="openai">OpenAI</option>
             <option value="xai">xAI (Grok)</option>
             <option value="deepseek">DeepSeek (API)</option>
+            <option value="local">local Model</option>
           </select>
         </div>
         <div class="f-group">
           <label class="f-label">API key</label>
           <input type="password" class="f-input" id="ai-user-api-key" placeholder="sk-… / sk-ant-…" autocomplete="off" spellcheck="false"/>
         </div>
-        <div style="font-size:11.5px;color:var(--text3);margin-bottom:10px;">Key stays in this browser. Saving it is a later lesson.</div>
+        <div id="ai-provider-note" style="font-size:11.5px;color:var(--text3);margin-bottom:10px;">Key stays in this browser. Saving it is a later lesson.</div>
         <div style="display:flex;gap:8px;">
           <button type="button" class="btn btn-sm" onclick="notBuilt()">Save AI settings</button>
           <button type="button" class="btn btn-ghost btn-sm" onclick="notBuilt()">Clear saved key</button>
@@ -394,7 +406,7 @@ const PAGE_TITLES = {
   settings: ['Settings', 'CV Screening › Settings']
 };
 const PAGE_ACTIONS = {
-  upload: '<button class="btn btn-sm" onclick="notBuilt()">Run AI Screening</button>',
+  upload: '<button class="btn btn-sm" id="run-screen-top" type="button" onclick="runAiScreening()">Run AI Screening</button>',
   candidates: '<button class="btn btn-secondary btn-sm" onclick="goView(\'compare\')">Compare Selected</button><button class="btn btn-ghost btn-sm" onclick="notBuilt()">Export CSV</button>',
   compare: '<button class="btn btn-ghost btn-sm" onclick="notBuilt()">Export CSV</button>',
   interview: '<button class="btn btn-sm" onclick="notBuilt()">Generate Questions</button>',
@@ -414,12 +426,306 @@ function goView(id) {
   document.getElementById('topbar-actions').innerHTML = PAGE_ACTIONS[id] || '';
 }
 
-function notBuilt() {
+function showToast(message) {
   const el = document.getElementById('toast');
-  el.textContent = 'Not built yet. This is the next lesson.';
+  el.textContent = message;
   el.classList.add('show');
-  clearTimeout(notBuilt._t);
-  notBuilt._t = setTimeout(() => el.classList.remove('show'), 2200);
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function notBuilt() {
+  showToast('Not built yet. This is the next lesson.');
+}
+
+function decodeHtml(value) {
+  const el = document.createElement('textarea');
+  el.innerHTML = value;
+  return el.value;
+}
+
+function htmlToText(html) {
+  let text = html || '';
+  if (text.indexOf('&lt;') !== -1 || text.indexOf('&amp;') !== -1) text = decodeHtml(text);
+  text = text.replace(/<\s*br\s*\/?>/gi, '\n');
+  text = text.replace(/<\/(p|div|h1|h2|h3|li|ul|ol|tr)>/gi, '\n');
+  text = text.replace(/<li[^>]*>/gi, '• ');
+  text = text.replace(/<[^>]+>/g, '');
+  text = decodeHtml(text);
+  text = text.replace(/\u00a0/g, ' ');
+  text = text.replace(/[ \t]+\n/g, '\n');
+  text = text.replace(/\n{3,}/g, '\n\n');
+  return text.trim();
+}
+
+function greenhouseJobFromLink(raw) {
+  let url;
+  try { url = new URL(raw.trim()); } catch (e) { return null; }
+  if (!/(^|\.)greenhouse\.io$/i.test(url.hostname)) return null;
+  const path = url.pathname.match(/\/([^/]+)\/jobs\/(\d+)/);
+  if (path) return { board: path[1], id: path[2] };
+  const board = url.searchParams.get('for');
+  const id = url.searchParams.get('token');
+  if (board && /^\d+$/.test(id || '')) return { board: board, id: id };
+  return null;
+}
+
+async function extractJdFromLink() {
+  const input = document.getElementById('jd-link');
+  const btn = document.getElementById('jd-extract');
+  const raw = input.value.trim();
+  if (!raw) {
+    showToast('Paste a job description link first.');
+    return;
+  }
+  const job = greenhouseJobFromLink(raw);
+  if (!job) {
+    showToast('Paste a Greenhouse job link.');
+    return;
+  }
+  btn.disabled = true;
+  const prev = btn.textContent;
+  btn.textContent = 'Extracting…';
+  try {
+    const res = await fetch('https://boards-api.greenhouse.io/v1/boards/' + encodeURIComponent(job.board) + '/jobs/' + job.id);
+    if (!res.ok) throw new Error('status');
+    const data = await res.json();
+    const title = (data.title || '').trim();
+    const text = htmlToText(data.content || '');
+    if (!title || !text) throw new Error('empty');
+    document.getElementById('jd-title').value = title;
+    document.getElementById('jd-text').value = text;
+    S.jd.title = title;
+    S.jd.text = text;
+    showToast('Role title and job description are filled in.');
+  } catch (err) {
+    showToast('Could not extract that job link. Check the URL and try again.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = prev;
+  }
+}
+
+const cvFiles = [];
+let screening = false;
+let openId = null;
+
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function currentJd() {
+  const title = document.getElementById('jd-title').value.trim();
+  const text = document.getElementById('jd-text').value.trim();
+  S.jd.title = title;
+  S.jd.text = text;
+  return { title, text, keywords: (S.jd.keywords || []).join(', '), level: '' };
+}
+
+function jdReady() {
+  const jd = currentJd();
+  if (!jd.text) {
+    showToast('Add a job description first.');
+    return null;
+  }
+  if (!jd.title) {
+    showToast('Add a role title first.');
+    return null;
+  }
+  return jd;
+}
+
+function overallScore(jdMatch, aiNat) {
+  const jdW = parseInt(document.getElementById('w-jd').value, 10) / 100;
+  const aiW = parseInt(document.getElementById('w-ai').value, 10) / 100;
+  return Math.round((Number(jdMatch) * jdW) + (Number(aiNat) * aiW));
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const raw = String(reader.result || '');
+      const comma = raw.indexOf(',');
+      resolve(comma >= 0 ? raw.slice(comma + 1) : raw);
+    };
+    reader.onerror = () => reject(reader.error || new Error('Could not read that file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function postJson(url, body) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Screening failed.');
+  return data;
+}
+
+function upsertCandidate(fileId, fileName, report) {
+  const row = {
+    id: fileId,
+    fileName,
+    overall: overallScore(report.jdMatchScore, report.aiNativenessScore),
+    report
+  };
+  const idx = S.candidates.findIndex((c) => c.id === fileId);
+  if (idx >= 0) S.candidates[idx] = row;
+  else S.candidates.push(row);
+  openId = fileId;
+}
+
+function listHtml(items) {
+  const list = Array.isArray(items) ? items.filter(Boolean) : [];
+  if (!list.length) return '<div class="empty-txt">—</div>';
+  return '<ul class="report-list">' + list.map((item) => '<li>' + escapeHtml(item) + '</li>').join('') + '</ul>';
+}
+
+function renderCandidates() {
+  S.candidates.forEach((row) => {
+    row.overall = overallScore(row.report.jdMatchScore, row.report.aiNativenessScore);
+  });
+  const ranked = S.candidates.slice().sort((a, b) => b.overall - a.overall);
+  const body = document.getElementById('cand-tbody');
+  const badge = document.getElementById('nb-candidates');
+  if (badge) badge.textContent = String(ranked.length);
+  if (!ranked.length) {
+    body.innerHTML = '<tr><td colspan="6"><div class="empty"><div class="empty-ico">◈</div><div class="empty-txt">Upload CVs and run AI screening to see results</div></div></td></tr>';
+    document.getElementById('cand-detail').style.display = 'none';
+    return;
+  }
+  body.innerHTML = ranked.map((row) => {
+    const report = row.report;
+    return '<tr class="cand-row' + (row.id === openId ? ' active' : '') + '" onclick="openCandidate(\'' + row.id + '\')">'
+      + '<td></td>'
+      + '<td>' + escapeHtml(report.name || 'Unknown') + '</td>'
+      + '<td>' + escapeHtml(report.role || '—') + '</td>'
+      + '<td>' + escapeHtml(report.company || '—') + '</td>'
+      + '<td>' + escapeHtml(row.fileName) + '</td>'
+      + '<td><span class="badge badge-green">' + row.overall + '</span></td>'
+      + '</tr>';
+  }).join('');
+  if (openId) openCandidate(openId);
+}
+
+function openCandidate(id) {
+  openId = id;
+  const row = S.candidates.find((c) => c.id === id);
+  const panel = document.getElementById('cand-detail');
+  if (!row) {
+    panel.style.display = 'none';
+    return;
+  }
+  const r = row.report;
+  panel.style.display = 'block';
+  panel.innerHTML = ''
+    + '<div class="panel-title">Analysis report</div>'
+    + '<div style="font-size:18px;font-weight:700;">' + escapeHtml(r.name || 'Unknown') + '</div>'
+    + '<div class="sec-sub" style="margin-bottom:10px;">' + escapeHtml(r.role || '—') + ' · ' + escapeHtml(r.company || '—') + ' · ' + escapeHtml(row.fileName) + '</div>'
+    + '<div class="report-meta">'
+    + '<span class="badge badge-green">Overall ' + row.overall + '</span>'
+    + '<span class="badge badge-blue">JD match ' + escapeHtml(r.jdMatchScore) + '</span>'
+    + '<span class="badge badge-amber">AI nativeness ' + escapeHtml(r.aiNativenessScore) + '</span>'
+    + '<span class="badge">' + escapeHtml(r.suggestedPLevel) + '</span>'
+    + '</div>'
+    + '<div class="report-h">Summary</div><div>' + escapeHtml(r.summary || '—') + '</div>'
+    + '<div class="report-h">Standouts</div>' + listHtml(r.standouts)
+    + '<div class="report-h">Gaps</div>' + listHtml(r.gaps)
+    + '<div class="report-h">P-level rationale</div><div>' + escapeHtml(r.pLevelRationale || '—') + '</div>'
+    + '<div class="report-h">Skills</div>' + listHtml(r.skills)
+    + '<div class="report-h">AI signals</div>' + listHtml(r.aiSignals)
+    + '<div class="report-h">Stability</div><div>' + escapeHtml(r.stabilityNote || '—') + '</div>'
+    + '<div class="report-h">Company type</div><div>' + escapeHtml(r.coType || '—') + '</div>'
+    + '<div class="report-h">Years of experience</div><div>' + escapeHtml(r.yoe == null ? '—' : r.yoe) + '</div>'
+    + '<div class="report-h">Interview questions</div>' + listHtml(r.interviewQuestions);
+  document.querySelectorAll('.cand-row').forEach((tr, i) => {
+    const ranked = S.candidates.slice().sort((a, b) => b.overall - a.overall);
+    tr.classList.toggle('active', ranked[i] && ranked[i].id === id);
+  });
+}
+
+async function screenOne(file, jd) {
+  showToast('Screening ' + file.name + '…');
+  const data = await postJson('/api/screen', {
+    filename: file.name,
+    cvText: file.text,
+    jdTitle: jd.title,
+    jdText: jd.text,
+    jdKeywords: jd.keywords,
+    jdLevel: jd.level,
+    provider: document.getElementById('ai-user-provider').value
+  });
+  upsertCandidate(file.id, file.name, data.report);
+  renderCandidates();
+  goView('candidates');
+}
+
+async function screenAll(files) {
+  const jd = jdReady();
+  if (!jd) return;
+  if (!files.length) {
+    showToast('Upload a CV first.');
+    return;
+  }
+  if (screening) return;
+  screening = true;
+  const buttons = [document.getElementById('run-screen'), document.getElementById('run-screen-top')].filter(Boolean);
+  buttons.forEach((btn) => { btn.disabled = true; });
+  try {
+    for (const file of files) await screenOne(file, jd);
+    showToast('Screening finished.');
+  } catch (err) {
+    showToast(err.message || 'Screening failed.');
+  } finally {
+    screening = false;
+    buttons.forEach((btn) => { btn.disabled = false; });
+  }
+}
+
+async function ingestFiles(fileList) {
+  const jd = jdReady();
+  if (!jd) return;
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  const allowed = { pdf: 1, docx: 1, txt: 1, md: 1 };
+  for (const file of files) {
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (!allowed[ext]) {
+      showToast('Upload a PDF, DOCX, TXT, or MD file.');
+      continue;
+    }
+    try {
+      showToast('Reading ' + file.name + '…');
+      const dataBase64 = await fileToBase64(file);
+      const extracted = await postJson('/api/extract', { filename: file.name, dataBase64 });
+      let stored = cvFiles.find((item) => item.name === file.name);
+      if (!stored) {
+        stored = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: file.name, text: '' };
+        cvFiles.push(stored);
+      }
+      stored.text = extracted.text;
+      await screenAll([stored]);
+    } catch (err) {
+      showToast(err.message || 'Could not read that file.');
+    }
+  }
+}
+
+function onCvFilesChosen(input) {
+  const files = Array.from(input.files || []);
+  input.value = '';
+  ingestFiles(files);
+}
+
+function runAiScreening() {
+  screenAll(cvFiles.slice());
 }
 
 function syncWeights(changed) {
@@ -433,12 +739,31 @@ function syncWeights(changed) {
   document.getElementById('w-ai-val').textContent = ai + '%';
   document.getElementById('w-jd-lbl').textContent = jd + '%';
   document.getElementById('w-ai-lbl').textContent = ai + '%';
+  if (S.candidates.length) renderCandidates();
 }
 
-function onAiProviderChange() {}
+function onAiProviderChange() {
+  const note = document.getElementById('ai-provider-note');
+  const local = document.getElementById('ai-user-provider').value === 'local';
+  note.textContent = local
+    ? 'local Model uses Ollama on this computer. The API key is not used.'
+    : 'Key stays in this browser. Saving it is a later lesson.';
+}
 
 document.querySelectorAll('.nav-item').forEach(n => {
   n.addEventListener('click', () => goView(n.dataset.view));
+});
+document.getElementById('jd-link').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    extractJdFromLink();
+  }
+});
+const dropZone = document.getElementById('drop-zone');
+dropZone.addEventListener('dragover', (e) => { e.preventDefault(); });
+dropZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  ingestFiles(e.dataTransfer.files);
 });
 </script>
 </body>
