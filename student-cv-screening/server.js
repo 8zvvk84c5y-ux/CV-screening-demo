@@ -88,7 +88,11 @@ function asScore(value) {
 
 function parseModelJson(content) {
   let text = String(content || '').trim();
+  text = text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
   text = text.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/, '');
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start >= 0 && end > start) text = text.slice(start, end + 1);
   const report = JSON.parse(text);
   const jdMatchScore = asScore(report.jdMatchScore);
   const aiNativenessScore = asScore(report.aiNativenessScore);
@@ -140,7 +144,8 @@ async function screenWithLocalModel(fields) {
       model: model,
       messages: [{ role: 'user', content: prompt }],
       stream: false,
-      format: 'json'
+      format: 'json',
+      options: { temperature: 0.2, num_predict: 2500 }
     })
   });
   const payload = await response.json().catch(() => ({}));
@@ -209,6 +214,15 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       servePage(res);
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/api/local-model') {
+      try {
+        const name = await firstLocalModel();
+        send(res, 200, { name: name });
+      } catch (err) {
+        send(res, 200, { name: '', error: err.message });
+      }
       return;
     }
     if (req.method === 'POST' && (url.pathname === '/api/extract' || url.pathname === '/api/screen')) {

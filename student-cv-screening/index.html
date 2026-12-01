@@ -569,6 +569,38 @@ async function postJson(url, body) {
   return data;
 }
 
+const REPORTS_KEY = 'cv-screening-reports';
+
+function saveReports() {
+  try {
+    const payload = S.candidates.map((row) => ({
+      id: row.id,
+      fileName: row.fileName,
+      report: row.report
+    }));
+    localStorage.setItem(REPORTS_KEY, JSON.stringify(payload));
+  } catch (err) {
+    showToast('Could not save the reports in this browser.');
+  }
+}
+
+function loadReports() {
+  try {
+    const raw = localStorage.getItem(REPORTS_KEY);
+    if (!raw) return;
+    const rows = JSON.parse(raw);
+    if (!Array.isArray(rows)) return;
+    S.candidates = rows.filter((row) => row && row.report && row.fileName && /^[a-z0-9]+$/i.test(row.id)).map((row) => ({
+      id: row.id,
+      fileName: row.fileName,
+      report: row.report,
+      overall: 0
+    }));
+  } catch (err) {
+    S.candidates = [];
+  }
+}
+
 function upsertCandidate(fileId, fileName, report) {
   const row = {
     id: fileId,
@@ -580,6 +612,7 @@ function upsertCandidate(fileId, fileName, report) {
   if (idx >= 0) S.candidates[idx] = row;
   else S.candidates.push(row);
   openId = fileId;
+  saveReports();
 }
 
 function listHtml(items) {
@@ -707,7 +740,12 @@ async function ingestFiles(fileList) {
       const extracted = await postJson('/api/extract', { filename: file.name, dataBase64 });
       let stored = cvFiles.find((item) => item.name === file.name);
       if (!stored) {
-        stored = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: file.name, text: '' };
+        const existing = S.candidates.find((row) => row.fileName === file.name);
+        stored = {
+          id: existing ? existing.id : Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          name: file.name,
+          text: ''
+        };
         cvFiles.push(stored);
       }
       stored.text = extracted.text;
@@ -742,12 +780,24 @@ function syncWeights(changed) {
   if (S.candidates.length) renderCandidates();
 }
 
-function onAiProviderChange() {
+async function onAiProviderChange() {
   const note = document.getElementById('ai-provider-note');
-  const local = document.getElementById('ai-user-provider').value === 'local';
-  note.textContent = local
-    ? 'local Model uses Ollama on this computer. The API key is not used.'
-    : 'Key stays in this browser. Saving it is a later lesson.';
+  const select = document.getElementById('ai-user-provider');
+  try { localStorage.setItem('cv-screening-provider', select.value); } catch (err) {}
+  if (select.value !== 'local') {
+    note.textContent = 'Key stays in this browser. Saving it is a later lesson.';
+    return;
+  }
+  note.textContent = 'Checking the local model…';
+  try {
+    const res = await fetch('/api/local-model');
+    const data = await res.json();
+    note.textContent = data.name
+      ? 'local Model uses ' + data.name + ' on this computer. The API key is not used.'
+      : (data.error || 'The local model is missing. Install Ollama and pull a model, then try again.');
+  } catch (err) {
+    note.textContent = 'The local model is missing. Install Ollama and pull a model, then try again.';
+  }
 }
 
 document.querySelectorAll('.nav-item').forEach(n => {
@@ -765,6 +815,16 @@ dropZone.addEventListener('drop', (e) => {
   e.preventDefault();
   ingestFiles(e.dataTransfer.files);
 });
+loadReports();
+renderCandidates();
+try {
+  const savedProvider = localStorage.getItem('cv-screening-provider');
+  const providerSelect = document.getElementById('ai-user-provider');
+  if (savedProvider && Array.from(providerSelect.options).some((option) => option.value === savedProvider)) {
+    providerSelect.value = savedProvider;
+  }
+} catch (err) {}
+onAiProviderChange();
 </script>
 </body>
 </html>
