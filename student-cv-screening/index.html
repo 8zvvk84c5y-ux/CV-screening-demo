@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>CV Screening</title>
+<style>
+:root {
+  --bg: #f4f4f5;
+  --sidebar-bg: #111111;
+  --white: #ffffff;
+  --surface: #ffffff;
+  --surface2: #f9f9f9;
+  --border: #ebebeb;
+  --border2: #d8d8d8;
+  --text: #0d0d0d;
+  --text2: #2e2e2e;
+  --text3: #888888;
+  --green: #0f7840;
+  --red: #c0392b;
+  --amber: #92600a;
+  --blue: #1a56db;
+  --purple: #6d28d9;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 14px;
+  display: flex;
+  min-height: 100vh;
+  line-height: 1.55;
+}
+.sidebar {
+  width: 220px;
+  background: var(--sidebar-bg);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+.sidebar-logo {
+  padding: 20px 18px 16px;
+  border-bottom: 1px solid #222;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.logo-icon {
+  width: 30px; height: 30px;
+  background: #fff;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 900; color: #000;
+}
+.logo-name { font-weight: 700; font-size: 14px; color: #fff; }
+.logo-tag { font-size: 10.5px; color: #444; margin-top: 1px; }
+.sidebar-section {
+  padding: 18px 18px 5px;
+  font-size: 10px; font-weight: 700;
+  color: #3a3a3a; letter-spacing: 1px; text-transform: uppercase;
+}
+.nav-item {
+  display: flex; align-items: center; gap: 9px;
+  padding: 8px 14px; border-radius: 5px; margin: 1px 8px;
+  cursor: pointer; color: #666;
+  font-size: 13.5px; font-weight: 500;
+  border: none; background: none;
+  width: calc(100% - 16px); text-align: left;
+}
+.nav-item:hover { background: #1e1e1e; color: #ccc; }
+.nav-item.active { background: #fff; color: #000; font-weight: 600; }
+.nav-badge {
+  margin-left: auto; background: #222; color: #555;
+  font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 8px;
+}
+.nav-item.active .nav-badge { background: rgba(0,0,0,.08); color: #555; }
+.main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.topbar {
+  height: 52px; background: var(--white);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 24px; gap: 14px;
+  position: sticky; top: 0; z-index: 50;
+}
+.topbar-left { flex: 1; }
+.topbar-title { font-size: 15px; font-weight: 700; }
+.topbar-bc { font-size: 11.5px; color: var(--text3); }
+.topbar-actions { display: flex; gap: 8px; }
+.page-content { flex: 1; overflow-y: auto; padding: 24px 28px; }
+.view { display: none; }
+.view.active { display: block; }
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 16px; border-radius: 6px;
+  font-size: 13.5px; font-weight: 600; cursor: pointer;
+  border: none; background: #000; color: #fff;
+}
+.btn:hover { background: #222; }
+.btn-secondary { background: var(--surface); color: var(--text); border: 1.5px solid var(--border2); }
+.btn-secondary:hover { background: var(--surface); border-color: #999; }
+.btn-ghost { background: none; color: var(--text2); border: 1.5px solid var(--border); }
+.btn-ghost:hover { background: var(--surface2); }
+.btn-sm { padding: 6px 12px; font-size: 12.5px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+.card-sm { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+.panel-title {
+  font-size: 11px; font-weight: 700; color: var(--text3);
+  letter-spacing: .7px; text-transform: uppercase; margin-bottom: 14px;
+}
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.f-group { margin-bottom: 14px; }
+.f-label { display: block; font-size: 11.5px; font-weight: 600; color: var(--text3); margin-bottom: 5px; }
+.f-input, .f-select, .f-textarea {
+  width: 100%; background: var(--surface2);
+  border: 1.5px solid var(--border); border-radius: 7px;
+  padding: 9px 12px; color: var(--text); font-size: 14px;
+  outline: none; font-family: inherit;
+}
+.f-input:focus, .f-select:focus, .f-textarea:focus { border-color: #000; background: #fff; }
+.f-textarea { min-height: 100px; resize: vertical; line-height: 1.6; }
+.f-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sec-hdr { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 18px; gap: 12px; flex-wrap: wrap; }
+.sec-title { font-size: 18px; font-weight: 700; }
+.sec-sub { font-size: 12.5px; color: var(--text2); margin-top: 3px; }
+.sec-acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.split { display: grid; grid-template-columns: 360px 1fr; gap: 18px; }
+.gh-table { width: 100%; border-collapse: collapse; }
+.gh-table th {
+  padding: 10px 14px; text-align: left;
+  font-size: 11px; font-weight: 700; color: var(--text3);
+  letter-spacing: .5px; text-transform: uppercase;
+  background: var(--surface2); border-bottom: 1px solid var(--border);
+}
+.gh-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+.empty { text-align: center; padding: 64px 20px; }
+.empty-ico { font-size: 40px; opacity: .25; margin-bottom: 14px; }
+.empty-txt { font-size: 14.5px; color: var(--text3); }
+.badge { display: inline-flex; padding: 2px 8px; border-radius: 4px; font-size: 11.5px; font-weight: 600; }
+.badge-green { background: rgba(15,120,64,.07); color: var(--green); }
+.badge-blue { background: rgba(26,86,219,.07); color: var(--blue); }
+.badge-amber { background: rgba(146,96,10,.07); color: var(--amber); }
+.badge-red { background: rgba(192,57,43,.07); color: var(--red); }
+.toast {
+  position: fixed; bottom: 24px; left: 50%;
+  transform: translateX(-50%) translateY(12px);
+  background: #111; color: #fff;
+  padding: 10px 16px; border-radius: 8px;
+  font-size: 13px; opacity: 0; pointer-events: none;
+  transition: .2s ease; z-index: 300;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+@media (max-width: 900px) {
+  .split, .g2, .f-row { grid-template-columns: 1fr; }
+  .sidebar { display: none; }
+}
+</style>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">CV</div>
+    <div>
+      <div class="logo-name">CV Screening</div>
+      <div class="logo-tag">TA Platform · Beta</div>
+    </div>
+  </div>
+  <div class="sidebar-section">Screen</div>
+  <button class="nav-item active" data-view="upload"><span>+</span> Screen CVs</button>
+  <button class="nav-item" data-view="candidates"><span>≡</span> Candidates <span class="nav-badge" id="nb-candidates">0</span></button>
+  <button class="nav-item" data-view="compare"><span>↔</span> Compare <span class="nav-badge" id="nb-compare">0</span></button>
+  <div class="sidebar-section">Interview</div>
+  <button class="nav-item" data-view="interview"><span>?</span> Questions</button>
+  <div class="sidebar-section">Config</div>
+  <button class="nav-item" data-view="settings"><span>⚙</span> Settings</button>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-bc" id="breadcrumb">CV Screening › Screen CVs</div>
+      <div class="topbar-title" id="topbar-title">Screen CVs</div>
+    </div>
+    <div class="topbar-actions" id="topbar-actions">
+      <button class="btn btn-sm" onclick="notBuilt()">Run AI Screening</button>
+    </div>
+  </div>
+  <div class="page-content">
+
+    <div class="view active" id="view-upload">
+      <div class="split">
+        <div class="card">
+          <div class="panel-title">Job Description</div>
+          <div class="f-group">
+            <label class="f-label">Role Title</label>
+            <input class="f-input" id="jd-title" placeholder="e.g. Senior PM – Web3 Growth"/>
+          </div>
+          <div class="f-group">
+            <label class="f-label">Full Job Description</label>
+            <textarea class="f-textarea" id="jd-text" placeholder="Paste the full JD here..." style="min-height:280px;"></textarea>
+          </div>
+        </div>
+        <div class="card">
+          <div class="panel-title">Add Candidates to Screen</div>
+          <div id="drop-zone" onclick="document.getElementById('cv-input').click()" style="border:2px dashed var(--border2);border-radius:8px;padding:20px 16px;text-align:center;cursor:pointer;background:var(--surface2);margin-bottom:12px;">
+            <input type="file" id="cv-input" accept=".pdf,.doc,.docx,.txt" multiple style="display:none;" onchange="notBuilt()"/>
+            <div style="font-size:22px;margin-bottom:6px;">📄</div>
+            <div style="font-weight:600;">Drop files or click to browse</div>
+            <div style="font-size:12px;color:var(--text3);margin-top:4px;">PDF · DOCX · TXT — multiple files supported</div>
+          </div>
+          <div style="border-top:1px solid var(--border);padding-top:11px;">
+            <div style="font-size:12px;color:var(--text3);margin-bottom:8px;font-weight:600;">Or paste CV text manually</div>
+            <textarea id="cv-paste-text" rows="5" placeholder="Paste CV text here…" style="width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-family:inherit;resize:vertical;"></textarea>
+            <input id="cv-paste-name" placeholder="Candidate label (auto-generated as Candidate 1, 2, …)" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:13.5px;margin-top:7px;"/>
+            <button class="btn btn-secondary btn-sm" onclick="notBuilt()" style="width:100%;justify-content:center;margin-top:6px;">+ Add from pasted text</button>
+          </div>
+          <div id="paste-list" style="margin-top:10px;"></div>
+          <button class="btn" onclick="notBuilt()" style="width:100%;margin-top:12px;justify-content:center;">▶ Run AI Screening</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="view" id="view-candidates">
+      <div class="sec-hdr">
+        <div>
+          <div class="sec-title">All Candidates</div>
+          <div class="sec-sub">Ranked by AI score against your JD</div>
+        </div>
+        <div class="sec-acts">
+          <input class="f-input" id="search-box" placeholder="Search name, role, company, CV file..." style="width:260px;"/>
+          <button class="btn btn-secondary btn-sm" onclick="goView('compare')">Compare Selected</button>
+          <button class="btn btn-ghost btn-sm" onclick="notBuilt()">Export CSV</button>
+          <button class="btn btn-ghost btn-sm" onclick="notBuilt()" style="color:var(--red);border-color:var(--red);">Clear All</button>
+        </div>
+      </div>
+      <div class="card" style="padding:0;overflow:auto;">
+        <table class="gh-table">
+          <thead>
+            <tr>
+              <th style="width:40px;"></th>
+              <th>Candidate</th>
+              <th>Current Role</th>
+              <th>Current Company</th>
+              <th>CV File</th>
+              <th>Overall Score</th>
+            </tr>
+          </thead>
+          <tbody id="cand-tbody">
+            <tr><td colspan="6"><div class="empty"><div class="empty-ico">◈</div><div class="empty-txt">Upload CVs and run AI screening to see results</div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="view" id="view-compare">
+      <div class="sec-hdr">
+        <div>
+          <div class="sec-title">Compare</div>
+          <div class="sec-sub">Select 2–5 candidates from the Candidates view</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="notBuilt()">Export CSV</button>
+      </div>
+      <div class="card" id="compare-body">
+        <div class="empty"><div class="empty-ico">↔</div><div class="empty-txt">Select candidates in the Candidates tab first</div></div>
+      </div>
+    </div>
+
+    <div class="view" id="view-interview">
+      <div class="sec-hdr">
+        <div>
+          <div class="sec-title">Questions</div>
+          <div class="sec-sub">Generate tailored interview questions per candidate and role</div>
+        </div>
+      </div>
+      <div class="g2">
+        <div class="card">
+          <div class="panel-title">Configuration</div>
+          <div class="f-group">
+            <label class="f-label">Candidate (optional)</label>
+            <select class="f-select" id="q-cand"><option value="">General / No specific candidate</option></select>
+          </div>
+          <div class="f-group">
+            <label class="f-label">Interview Stage</label>
+            <select class="f-select" id="q-stage">
+              <option>Recruiter Screen (15–20 min)</option>
+              <option>Hiring Manager Round (45–60 min)</option>
+              <option>Technical Deep-Dive (60 min)</option>
+              <option>Final / Executive Round (30 min)</option>
+            </select>
+          </div>
+          <div class="f-row">
+            <div class="f-group">
+              <label class="f-label">No. of Questions</label>
+              <select class="f-select" id="q-count"><option>5</option><option selected>10</option><option>15</option></select>
+            </div>
+            <div class="f-group">
+              <label class="f-label">P-Level Context</label>
+              <select class="f-select" id="q-plevel">
+                <option>P4</option><option>P5</option><option selected>P6-1</option><option>P6-2</option>
+                <option>P7-1</option><option>P7-2</option><option>P7-3</option><option>P8</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn" onclick="notBuilt()" style="width:100%;justify-content:center;">Generate Questions</button>
+        </div>
+        <div class="card-sm">
+          <div class="panel-title">Answer Guide</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;gap:10px;"><span class="badge badge-green">Strong Yes</span><span style="font-size:13px;color:var(--text3);">Proactive AI use, measurable outcomes, ships AI-powered work</span></div>
+            <div style="display:flex;gap:10px;"><span class="badge badge-blue">Yes</span><span style="font-size:13px;color:var(--text3);">Consistent use, adopts tools quickly, solid fundamentals</span></div>
+            <div style="display:flex;gap:10px;"><span class="badge badge-amber">Probe</span><span style="font-size:13px;color:var(--text3);">Occasional use, limited depth — may affect leveling</span></div>
+            <div style="display:flex;gap:10px;"><span class="badge badge-red">Pass</span><span style="font-size:13px;color:var(--text3);">No AI usage, no self-learning — not a strong signal</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:18px;">
+        <div class="panel-title">Generated Questions</div>
+        <div id="q-output">
+          <div class="empty" style="padding:40px 0;"><div class="empty-ico">?</div><div class="empty-txt">Configure above and click Generate Questions</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="view" id="view-settings">
+      <div class="sec-hdr">
+        <div>
+          <div class="sec-title">Settings</div>
+          <div class="sec-sub">Scoring weights and your own AI API key, stored in this browser only</div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:16px;">
+        <div class="panel-title">AI Model (CV screening)</div>
+        <div class="f-group">
+          <label class="f-label">Provider</label>
+          <select class="f-select" id="ai-user-provider" onchange="onAiProviderChange()">
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="openai">OpenAI</option>
+            <option value="xai">xAI (Grok)</option>
+            <option value="deepseek">DeepSeek (API)</option>
+          </select>
+        </div>
+        <div class="f-group">
+          <label class="f-label">API key</label>
+          <input type="password" class="f-input" id="ai-user-api-key" placeholder="sk-… / sk-ant-…" autocomplete="off" spellcheck="false"/>
+        </div>
+        <div style="font-size:11.5px;color:var(--text3);margin-bottom:10px;">Key stays in this browser. Saving it is a later lesson.</div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-sm" onclick="notBuilt()">Save AI settings</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="notBuilt()">Clear saved key</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="panel-title">Overall Score Weights</div>
+        <div style="font-size:12.5px;color:var(--text3);margin-bottom:14px;">Adjust how much each signal counts toward the Overall Score.</div>
+        <div style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+            <label style="font-size:13.5px;font-weight:600;">JD Match weight</label>
+            <span id="w-jd-val" style="font-weight:700;color:var(--green);">70%</span>
+          </div>
+          <input type="range" id="w-jd" min="0" max="100" value="70" oninput="syncWeights('jd')" style="width:100%;"/>
+        </div>
+        <div style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+            <label style="font-size:13.5px;font-weight:600;">AI Nativeness weight</label>
+            <span id="w-ai-val" style="font-weight:700;color:var(--purple);">30%</span>
+          </div>
+          <input type="range" id="w-ai" min="0" max="100" value="30" oninput="syncWeights('ai')" style="width:100%;"/>
+        </div>
+        <div style="font-size:12px;color:var(--text3);background:var(--surface2);border-radius:6px;padding:9px 12px;">
+          Overall Score = (JD Match × <span id="w-jd-lbl">70%</span>) + (AI Score × <span id="w-ai-lbl">30%</span>)
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="notBuilt()" style="margin-top:12px;">Save Weights</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+const S = {
+  jd: { title: '', text: '', keywords: [] },
+  candidates: [],
+  selected: new Set()
+};
+let pastedCVs = [];
+
+const PAGE_TITLES = {
+  upload: ['Screen CVs', 'CV Screening › Screen CVs'],
+  candidates: ['Candidates', 'CV Screening › Candidates'],
+  compare: ['Compare', 'CV Screening › Compare'],
+  interview: ['Questions', 'CV Screening › Questions'],
+  settings: ['Settings', 'CV Screening › Settings']
+};
+const PAGE_ACTIONS = {
+  upload: '<button class="btn btn-sm" onclick="notBuilt()">Run AI Screening</button>',
+  candidates: '<button class="btn btn-secondary btn-sm" onclick="goView(\'compare\')">Compare Selected</button><button class="btn btn-ghost btn-sm" onclick="notBuilt()">Export CSV</button>',
+  compare: '<button class="btn btn-ghost btn-sm" onclick="notBuilt()">Export CSV</button>',
+  interview: '<button class="btn btn-sm" onclick="notBuilt()">Generate Questions</button>',
+  settings: ''
+};
+
+function goView(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const view = document.getElementById('view-' + id);
+  if (view) view.classList.add('active');
+  const nav = document.querySelector('.nav-item[data-view="' + id + '"]');
+  if (nav) nav.classList.add('active');
+  const meta = PAGE_TITLES[id] || [id, id];
+  document.getElementById('topbar-title').textContent = meta[0];
+  document.getElementById('breadcrumb').textContent = meta[1];
+  document.getElementById('topbar-actions').innerHTML = PAGE_ACTIONS[id] || '';
+}
+
+function notBuilt() {
+  const el = document.getElementById('toast');
+  el.textContent = 'Not built yet. This is the next lesson.';
+  el.classList.add('show');
+  clearTimeout(notBuilt._t);
+  notBuilt._t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function syncWeights(changed) {
+  let jd = parseInt(document.getElementById('w-jd').value, 10);
+  let ai = parseInt(document.getElementById('w-ai').value, 10);
+  if (changed === 'jd') ai = Math.min(ai, 100 - jd);
+  else jd = Math.min(jd, 100 - ai);
+  document.getElementById('w-jd').value = jd;
+  document.getElementById('w-ai').value = ai;
+  document.getElementById('w-jd-val').textContent = jd + '%';
+  document.getElementById('w-ai-val').textContent = ai + '%';
+  document.getElementById('w-jd-lbl').textContent = jd + '%';
+  document.getElementById('w-ai-lbl').textContent = ai + '%';
+}
+
+function onAiProviderChange() {}
+
+document.querySelectorAll('.nav-item').forEach(n => {
+  n.addEventListener('click', () => goView(n.dataset.view));
+});
+</script>
+</body>
+</html>
