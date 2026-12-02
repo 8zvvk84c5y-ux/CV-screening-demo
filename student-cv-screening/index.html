@@ -458,14 +458,45 @@ const SAVE_DB_LABELS = {
   supabase: 'Supabase'
 };
 
-function saveAnalysis() {
+async function saveAnalysis() {
   const choice = document.getElementById('save-db').value;
   const label = SAVE_DB_LABELS[choice] || 'This database';
   if (!S.candidates.length) {
     showToast('Screen a CV first.');
     return;
   }
-  showToast(label + ' is not connected yet.');
+  if (choice !== 'supabase') {
+    showToast(label + ' is not connected yet.');
+    return;
+  }
+  const rows = S.candidates.map((row) => {
+    const report = row.report || {};
+    return {
+      candidate: report.name || 'Unknown',
+      currentRole: report.role || '',
+      currentCompany: report.company || '',
+      cvFile: row.fileName,
+      overallScore: overallScore(report.jdMatchScore, report.aiNativenessScore),
+      analysisReport: report
+    };
+  });
+  showToast('Saving to Supabase…');
+  try {
+    const res = await fetch('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ destination: 'supabase', rows })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(data.error || 'Supabase could not save the analysis.');
+      return;
+    }
+    const count = data.saved || rows.length;
+    showToast('Saved ' + count + ' analysis report' + (count === 1 ? '' : 's') + ' to Supabase.');
+  } catch (err) {
+    showToast('Supabase could not save the analysis.');
+  }
 }
 
 function decodeHtml(value) {

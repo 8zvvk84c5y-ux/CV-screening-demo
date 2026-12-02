@@ -8,20 +8,30 @@ const ENV_PATH = path.join(__dirname, '..', '.env');
 const PORT = 8765;
 const MAX_BODY = 12 * 1024 * 1024;
 
-function loadKey() {
+function loadEnvValue(name) {
   if (!fs.existsSync(ENV_PATH)) return '';
+  const prefix = name + '=';
   const raw = fs.readFileSync(ENV_PATH, 'utf8');
   for (const line of raw.split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith('#')) continue;
-    if (!trimmed.startsWith('DEEPSEEK_API_KEY=')) continue;
-    let value = trimmed.slice('DEEPSEEK_API_KEY='.length).trim();
+    if (!trimmed.startsWith(prefix)) continue;
+    let value = trimmed.slice(prefix.length).trim();
     if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
       value = value.slice(1, -1);
     }
     return value.trim();
   }
   return '';
+}
+
+function loadKey() {
+  return loadEnvValue('DEEPSEEK_API_KEY');
+}
+
+function asText(value) {
+  const text = String(value == null ? '' : value).trim();
+  return text || null;
 }
 
 function buildPrompt(fields) {
@@ -193,6 +203,62 @@ async function screenCv(fields) {
   return parseModelJson(content);
 }
 
+async function saveToSupabase(rows) {
+  if (!Array.isArray(rows) || !rows.length) {
+    const error = new Error('Screen a CV first.');
+    error.status = 400;
+    throw error;
+  }
+  const base = loadEnvValue('SUPABASE_URL').replace(/\/$/, '');
+  const key = loadEnvValue('SUPABASE_PUBLISHABLE_KEY');
+  if (!base || !key) {
+    const error = new Error('Add the Supabase URL and publishable key to the .env file, then try again.');
+    error.status = 400;
+    throw error;
+  }
+  const payload = rows.map((row) => {
+    const fileName = asText(row && row.cvFile);
+    const report = row && row.analysisReport;
+    if (!fileName) {
+      const error = new Error('A finished report is missing its CV file name.');
+      error.status = 400;
+      throw error;
+    }
+    if (!report || typeof report !== 'object' || Array.isArray(report)) {
+      const error = new Error('A finished report is missing its analysis JSON.');
+      error.status = 400;
+      throw error;
+    }
+    const score = Number(row.overallScore);
+    return {
+      candidate: asText(row.candidate),
+      current_role: asText(row.currentRole),
+      current_company: asText(row.currentCompany),
+      cv_file: fileName,
+      overall_score: Number.isFinite(score) ? Math.round(score) : null,
+      analysis_report: report,
+      updated_at: new Date().toISOString()
+    };
+  });
+  const response = await fetch(base + '/rest/v1/candidate_analyses?on_conflict=cv_file', {
+    method: 'POST',
+    headers: {
+      apikey: key,
+      Authorization: 'Bearer ' + key,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates,return=representation'
+    },
+    body: JSON.stringify(payload)
+  });
+  if (!response.ok) {
+    const error = new Error('Supabase could not save the analysis.');
+    error.status = 502;
+    throw error;
+  }
+  const savedRows = await response.json().catch(() => []);
+  return { saved: Array.isArray(savedRows) ? savedRows.length : payload.length };
+}
+
 function servePage(res) {
   const file = path.join(ROOT, 'index.html');
   fs.readFile(file, (err, data) => {
@@ -223,6 +289,15 @@ const server = http.createServer(async (req, res) => {
       } catch (err) {
         send(res, 200, { name: '', error: err.message });
       }
+      return;
+    }
+    if (req.method === 'POST' && url.pathname === '/api/save') {
+      const body = JSON.parse((await readBody(req)).toString('utf8') || '{}');
+      if (body.destination !== 'supabase') {
+        send(res, 400, { error: 'That database is not connected yet.' });
+        return;
+      }
+      send(res, 200, await saveToSupabase(body.rows));
       return;
     }
     if (req.method === 'POST' && (url.pathname === '/api/extract' || url.pathname === '/api/screen')) {
